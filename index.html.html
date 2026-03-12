@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lead Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #181c27;
+    --panel2: #1e2334;
+    --border: #2a3148;
+    --accent: #4f8ef7;
+    --accent2: #7b5ea7;
+    --green: #2ecc87;
+    --yellow: #f5a623;
+    --red: #e05c5c;
+    --text: #e8eaf0;
+    --muted: #8b93a8;
+    --font: 'IBM Plex Sans', sans-serif;
+    --mono: 'IBM Plex Mono', monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:var(--font); min-height:100vh; }
+
+  /* TOPBAR */
+  .topbar {
+    background: linear-gradient(90deg, #0f1117 0%, #161b2e 50%, #0f1117 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    height: 56px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .topbar-left { display:flex; align-items:center; gap:14px; }
+  .logo-icon {
+    width:32px; height:32px; border-radius:8px;
+    background: linear-gradient(135deg, #4f8ef7, #7b5ea7);
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; font-weight:700; color:#fff;
+  }
+  .logo-text { font-size:15px; font-weight:600; letter-spacing:.5px; }
+  .logo-sub { font-size:11px; color:var(--muted); }
+  .topbar-right { display:flex; align-items:center; gap:20px; }
+  .badge-live {
+    background: rgba(46,204,135,.15); border:1px solid rgba(46,204,135,.3);
+    color:var(--green); padding:3px 10px; border-radius:20px; font-size:11px; font-weight:600;
+    display:flex; align-items:center; gap:5px;
+  }
+  .badge-live::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--green); animation:pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .date-badge { font-size:11px; color:var(--muted); font-family:var(--mono); }
+
+  /* NAV TABS */
+  .nav-tabs {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    display: flex; gap:0;
+  }
+  .tab {
+    padding: 14px 22px; font-size:13px; font-weight:500; cursor:pointer;
+    color: var(--muted); border-bottom: 2px solid transparent;
+    transition: all .2s; letter-spacing:.3px; display:flex; align-items:center; gap:7px;
+  }
+  .tab:hover { color:var(--text); }
+  .tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .tab-icon { font-size:14px; }
+
+  /* MAIN */
+  .main { padding: 22px 28px; }
+  .page { display:none; }
+  .page.active { display:block; animation: fadein .3s ease; }
+  @keyframes fadein { from{opacity:0; transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* KPI ROW */
+  .kpi-row { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:18px; }
+  .kpi {
+    background: var(--panel); border:1px solid var(--border); border-radius:12px;
+    padding: 18px 18px 14px; position:relative; overflow:hidden;
+    transition: transform .2s, border-color .2s;
+  }
+  .kpi:hover { transform:translateY(-2px); border-color:var(--accent); }
+  .kpi::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  }
+  .kpi.blue::before { background: linear-gradient(90deg, #4f8ef7, #7b5ea7); }
+  .kpi.green::before { background: linear-gradient(90deg, #2ecc87, #00b4d8); }
+  .kpi.red::before { background: linear-gradient(90deg, #e05c5c, #f5a623); }
+  .kpi.yellow::before { background: linear-gradient(90deg, #f5a623, #f7c59f); }
+  .kpi.purple::before { background: linear-gradient(90deg, #7b5ea7, #4f8ef7); }
+  .kpi-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; margin-bottom:8px; }
+  .kpi-value { font-size:32px; font-weight:700; font-family:var(--mono); line-height:1; }
+  .kpi-value.blue { color:#4f8ef7; }
+  .kpi-value.green { color:#2ecc87; }
+  .kpi-value.red { color:#e05c5c; }
+  .kpi-value.yellow { color:#f5a623; }
+  .kpi-value.purple { color:#c49bff; }
+  .kpi-sub { font-size:11px; color:var(--muted); margin-top:6px; }
+  .kpi-pct { font-size:11px; font-weight:600; margin-top:4px; }
+  .kpi-pct.up { color:var(--green); }
+  .kpi-pct.dn { color:var(--red); }
+
+  /* GRID LAYOUTS */
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+  .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin-bottom:14px; }
+  .grid-13 { display:grid; grid-template-columns:1fr 2.2fr; gap:14px; margin-bottom:14px; }
+  .grid-21 { display:grid; grid-template-columns:2fr 1fr; gap:14px; margin-bottom:14px; }
+  .grid-12 { display:grid; grid-template-columns:1fr 2fr; gap:14px; margin-bottom:14px; }
+
+  /* PANEL */
+  .panel {
+    background: var(--panel); border:1px solid var(--border); border-radius:12px;
+    padding: 18px 20px; position:relative;
+  }
+  .panel-title {
+    font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:1px;
+    color:var(--muted); margin-bottom:16px; display:flex; align-items:center; gap:8px;
+  }
+  .panel-title::before {
+    content:''; width:3px; height:14px; border-radius:2px;
+    background: linear-gradient(180deg, var(--accent), var(--accent2));
+  }
+  .panel-title span { color:var(--text); }
+  .chart-wrap { position:relative; width:100%; }
+
+  /* STATUS LIST */
+  .status-list { display:flex; flex-direction:column; gap:7px; }
+  .status-item {
+    display:flex; align-items:center; gap:10px; padding:8px 10px;
+    border-radius:8px; background:var(--panel2); border:1px solid transparent;
+    transition:all .15s; cursor:default;
+  }
+  .status-item:hover { border-color:var(--border); transform:translateX(3px); }
+  .status-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .status-name { flex:1; font-size:12px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .status-count { font-family:var(--mono); font-size:12px; font-weight:600; color:var(--accent); }
+  .status-bar-wrap { width:70px; background:rgba(255,255,255,.06); border-radius:3px; height:5px; }
+  .status-bar { height:5px; border-radius:3px; }
+  .status-pct { font-size:10px; color:var(--muted); width:34px; text-align:right; font-family:var(--mono); }
+
+  /* TABLE */
+  .data-table { width:100%; border-collapse:collapse; font-size:12px; }
+  .data-table th {
+    text-align:left; padding:8px 10px; color:var(--muted); font-size:10px;
+    text-transform:uppercase; letter-spacing:.7px; border-bottom:1px solid var(--border);
+    font-weight:600;
+  }
+  .data-table td { padding:8px 10px; border-bottom:1px solid rgba(42,49,72,.5); }
+  .data-table tr:hover td { background:rgba(79,142,247,.04); }
+  .data-table tr:last-child td { border-bottom:none; }
+  .pill {
+    display:inline-block; padding:2px 8px; border-radius:10px; font-size:10px; font-weight:600;
+  }
+  .pill-green { background:rgba(46,204,135,.15); color:#2ecc87; }
+  .pill-red { background:rgba(224,92,92,.15); color:#e05c5c; }
+  .pill-yellow { background:rgba(245,166,35,.15); color:#f5a623; }
+  .pill-blue { background:rgba(79,142,247,.15); color:#4f8ef7; }
+  .pill-gray { background:rgba(139,147,168,.12); color:#8b93a8; }
+
+  /* MINI BAR */
+  .mini-bar-wrap { display:flex; align-items:center; gap:6px; }
+  .mini-bar-bg { flex:1; height:6px; background:rgba(255,255,255,.06); border-radius:3px; overflow:hidden; }
+  .mini-bar-fill { height:6px; border-radius:3px; }
+
+  /* STACKED BAR ROW */
+  .stacked-row { margin-bottom:12px; }
+  .stacked-label { font-size:12px; color:var(--text); margin-bottom:5px; display:flex; justify-content:space-between; }
+  .stacked-bar { display:flex; height:10px; border-radius:5px; overflow:hidden; gap:1px; }
+  .stacked-seg { height:100%; transition:flex .5s ease; }
+  .stacked-legend { display:flex; gap:12px; flex-wrap:wrap; margin-top:10px; }
+  .legend-item { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); }
+  .legend-dot { width:8px; height:8px; border-radius:2px; }
+
+  /* DONUT CENTER */
+  .donut-wrap { position:relative; display:flex; align-items:center; justify-content:center; }
+  .donut-center {
+    position:absolute; text-align:center;
+    pointer-events:none;
+  }
+  .donut-center-num { font-size:28px; font-weight:700; font-family:var(--mono); color:var(--text); }
+  .donut-center-lbl { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
+
+  /* FUNNEL */
+  .funnel { display:flex; flex-direction:column; gap:6px; padding:4px 0; }
+  .funnel-row { display:flex; align-items:center; gap:10px; }
+  .funnel-label { font-size:11px; color:var(--muted); width:130px; text-align:right; flex-shrink:0; }
+  .funnel-bar-outer { flex:1; background:rgba(255,255,255,.05); border-radius:4px; height:24px; position:relative; }
+  .funnel-bar-inner {
+    height:100%; border-radius:4px; display:flex; align-items:center; padding:0 10px;
+    font-size:11px; font-weight:600; color:#fff; transition:width 1s ease;
+    white-space:nowrap;
+  }
+  .funnel-pct { font-size:11px; color:var(--muted); width:46px; text-align:right; font-family:var(--mono); }
+
+  /* HEATMAP */
+  .heatmap-grid { display:grid; gap:3px; }
+  .heat-cell {
+    border-radius:4px; display:flex; align-items:center; justify-content:center;
+    font-size:10px; font-weight:600; cursor:pointer; transition:transform .15s;
+    position:relative;
+  }
+  .heat-cell:hover { transform:scale(1.08); z-index:10; }
+  .heat-label { font-size:10px; color:var(--muted); display:flex; align-items:center; justify-content:center; }
+
+  /* TOOLTIP */
+  .tooltip {
+    position:fixed; background:#1e2334; border:1px solid #3a4260; border-radius:8px;
+    padding:10px 14px; font-size:12px; color:var(--text); pointer-events:none;
+    z-index:1000; display:none; max-width:220px; box-shadow:0 8px 32px rgba(0,0,0,.5);
+  }
+  .tooltip.show { display:block; }
+  .tooltip-title { font-weight:600; margin-bottom:4px; color:var(--accent); }
+
+  /* SCROLLABLE */
+  .scrollable { max-height:340px; overflow-y:auto; }
+  .scrollable::-webkit-scrollbar { width:3px; }
+  .scrollable::-webkit-scrollbar-track { background:transparent; }
+  .scrollable::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+  /* FILTER BAR */
+  .filter-bar {
+    display:flex; gap:10px; margin-bottom:18px; align-items:center; flex-wrap:wrap;
+  }
+  .filter-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
+  .filter-btn {
+    padding:5px 14px; border-radius:6px; border:1px solid var(--border);
+    background:var(--panel2); color:var(--muted); font-size:12px; cursor:pointer;
+    transition:all .2s; font-family:var(--font);
+  }
+  .filter-btn:hover, .filter-btn.active { background:rgba(79,142,247,.15); border-color:var(--accent); color:var(--accent); }
+
+  /* RANK TABLE */
+  .rank-row { display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid rgba(42,49,72,.4); }
+  .rank-row:last-child { border-bottom:none; }
+  .rank-num { font-family:var(--mono); font-size:13px; font-weight:700; color:var(--border); width:22px; }
+  .rank-name { flex:1; font-size:12px; }
+  .rank-val { font-family:var(--mono); font-size:13px; font-weight:700; color:var(--accent); }
+  .rank-bar-wrap { width:80px; }
+
+  /* SUMMARY CARDS */
+  .summary-row { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
+  .sum-card {
+    background:var(--panel2); border:1px solid var(--border); border-radius:10px;
+    padding:14px 16px; text-align:center;
+  }
+  .sum-card-val { font-size:24px; font-weight:700; font-family:var(--mono); }
+  .sum-card-lbl { font-size:10px; color:var(--muted); margin-top:3px; text-transform:uppercase; letter-spacing:.5px; }
+
+  /* RESPONSIVE: hide on small */
+  @media(max-width:900px) {
+    .kpi-row { grid-template-columns:repeat(3,1fr); }
+    .grid-2,.grid-3,.grid-13,.grid-21,.grid-12 { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo-icon">L</div>
+    <div>
+      <div class="logo-text">Lead Analytics Dashboard</div>
+      <div class="logo-sub">Meta Ad Campaign · VIT Bhopal</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="badge-live">LIVE</div>
+    <div class="date-badge">Report: 11 Mar 2026</div>
+  </div>
+</div>
+
+<div class="nav-tabs">
+  <div class="tab active" onclick="showPage('overview')" id="tab-overview"><span class="tab-icon">📊</span> Overview</div>
+  <div class="tab" onclick="showPage('status')" id="tab-status"><span class="tab-icon">🔖</span> Status Report</div>
+  <div class="tab" onclick="showPage('state')" id="tab-state"><span class="tab-icon">🗺️</span> State Report</div>
+  <div class="tab" onclick="showPage('city')" id="tab-city"><span class="tab-icon">🏙️</span> City Report</div>
+</div>
+
+<div class="main">
+
+<!-- ══════════════ OVERVIEW ══════════════ -->
+<div class="page active" id="page-overview">
+
+  <div class="kpi-row">
+    <div class="kpi blue">
+      <div class="kpi-label">Total Leads</div>
+      <div class="kpi-value blue">1,547</div>
+      <div class="kpi-sub">Meta Ad Campaign</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-label">Positive Leads</div>
+      <div class="kpi-value green">181</div>
+      <div class="kpi-pct up">▲ 11.7% of total</div>
+    </div>
+    <div class="kpi yellow">
+      <div class="kpi-label">Follow-up</div>
+      <div class="kpi-value yellow">216</div>
+      <div class="kpi-pct" style="color:var(--yellow);">▶ 14.0% of total</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-label">Negative</div>
+      <div class="kpi-value red">1,053</div>
+      <div class="kpi-pct dn">▼ 68.1% of total</div>
+    </div>
+    <div class="kpi purple">
+      <div class="kpi-label">States Covered</div>
+      <div class="kpi-value purple">25+</div>
+      <div class="kpi-sub">762 tagged records</div>
+    </div>
+  </div>
+
+  <div class="grid-21">
+    <!-- Funnel -->
+    <div class="panel">
+      <div class="panel-title"><span>Lead Conversion Funnel</span></div>
+      <div class="funnel" id="funnel-chart"></div>
+    </div>
+    <!-- Donut -->
+    <div class="panel">
+      <div class="panel-title"><span>Category Split</span></div>
+      <div class="donut-wrap" style="height:200px;">
+        <canvas id="donutChart" width="200" height="200"></canvas>
+        <div class="donut-center">
+          <div class="donut-center-num">1,547</div>
+          <div class="donut-center-lbl">Total</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px;margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:2px;background:#2ecc87;display:inline-block;"></span>Positive</span>
+          <span style="font-family:var(--mono);color:#2ecc87;">181 &nbsp;11.7%</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:2px;background:#f5a623;display:inline-block;"></span>Follow-up</span>
+          <span style="font-family:var(--mono);color:#f5a623;">216 &nbsp;14.0%</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:2px;background:#e05c5c;display:inline-block;"></span>Negative</span>
+          <span style="font-family:var(--mono);color:#e05c5c;">1,053 &nbsp;68.1%</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:2px;background:#8b93a8;display:inline-block;"></span>Other</span>
+          <span style="font-family:var(--mono);color:#8b93a8;">97 &nbsp;6.3%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Top States Bar -->
+    <div class="panel">
+      <div class="panel-title"><span>Top States by Lead Volume</span></div>
+      <div class="chart-wrap" style="height:240px;">
+        <canvas id="stateBarChart"></canvas>
+      </div>
+    </div>
+    <!-- Top Cities Bar -->
+    <div class="panel">
+      <div class="panel-title"><span>Top Cities by Lead Volume</span></div>
+      <div class="chart-wrap" style="height:240px;">
+        <canvas id="cityBarChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════ STATUS PAGE ══════════════ -->
+<div class="page" id="page-status">
+
+  <div class="summary-row">
+    <div class="sum-card">
+      <div class="sum-card-val" style="color:#4f8ef7;">1,547</div>
+      <div class="sum-card-lbl">Total Leads</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-card-val" style="color:#2ecc87;">181</div>
+      <div class="sum-card-lbl">Positive</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-card-val" style="color:#f5a623;">216</div>
+      <div class="sum-card-lbl">Follow-up</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-card-val" style="color:#e05c5c;">1,053</div>
+      <div class="sum-card-lbl">Negative</div>
+    </div>
+  </div>
+
+  <div class="grid-12">
+    <!-- Horizontal bar all statuses -->
+    <div class="panel">
+      <div class="panel-title"><span>All Status Breakdown</span></div>
+      <div class="chart-wrap" style="height:480px;">
+        <canvas id="statusHBar"></canvas>
+      </div>
+    </div>
+    <!-- Status list detail -->
+    <div class="panel">
+      <div class="panel-title"><span>Status Detail</span></div>
+      <div class="scrollable" id="status-detail-list"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:14px;">
+    <div class="panel-title"><span>Stacked Category by Top Statuses</span></div>
+    <div id="stacked-status"></div>
+    <div class="stacked-legend">
+      <div class="legend-item"><span class="legend-dot" style="background:#2ecc87;"></span>Positive</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#f5a623;"></span>Follow-up</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#e05c5c;"></span>Negative</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#8b93a8;"></span>Other</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════ STATE PAGE ══════════════ -->
+<div class="page" id="page-state">
+
+  <div class="grid-2" style="margin-bottom:14px;">
+    <div class="panel">
+      <div class="panel-title"><span>State Lead Distribution</span></div>
+      <div class="chart-wrap" style="height:300px;">
+        <canvas id="statePieChart"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><span>State Performance Ranking</span></div>
+      <div class="scrollable" id="state-rank-list"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title"><span>State × Status Breakdown (Stacked)</span></div>
+    <div class="chart-wrap" style="height:300px;">
+      <canvas id="stateStackedChart"></canvas>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:14px;">
+    <div class="panel-title"><span>State Detail Table</span></div>
+    <div class="scrollable">
+      <table class="data-table" id="state-table"></table>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════ CITY PAGE ══════════════ -->
+<div class="page" id="page-city">
+
+  <div class="filter-bar">
+    <span class="filter-label">Filter:</span>
+    <button class="filter-btn active" onclick="filterCity('all',this)">All Cities</button>
+    <button class="filter-btn" onclick="filterCity('Bihar',this)">Bihar</button>
+    <button class="filter-btn" onclick="filterCity('Maharashtra',this)">Maharashtra</button>
+    <button class="filter-btn" onclick="filterCity('Uttar Pradesh',this)">Uttar Pradesh</button>
+    <button class="filter-btn" onclick="filterCity('Madhya Pradesh',this)">Madhya Pradesh</button>
+  </div>
+
+  <div class="grid-21">
+    <div class="panel">
+      <div class="panel-title"><span>City Lead Volume (Top 15)</span></div>
+      <div class="chart-wrap" style="height:320px;">
+        <canvas id="cityHBar"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><span>City Rankings</span></div>
+      <div class="scrollable" id="city-rank-list"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:14px;">
+    <div class="panel-title"><span>City Detail Table</span></div>
+    <div class="scrollable">
+      <table class="data-table" id="city-table"></table>
+    </div>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ═══════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════
+const DATA = {
+  total: 1547, positive: 181, followup: 216, negative: 1053, other: 97,
+  status: {"Not Interested":418,"Not Answering":376,"Interested":97,"Disconnected":87,"Complete the Form Soon":84,"Busy":74,"New":49,"Not Reachable":37,"Call Back":33,"Switch Off":33,"By Mistake":31,"Interested with Score Card":25,"Incoming Call Not Available":24,"Filled Form-VIT":24,"Not Qualified":20,"Wrong Number":14,"Interested without Score Card":13,"About Syllabus":13,"Decide after Visit":13,"Form Filled - Application Fee Paid":12,"Filled Form-VIT Bhopal":10,"Related to VITEEE":9,"More Queries":9,"Waiting for Board / University Results":6,"No Reason":6,"Not Registered":6,"Irrelavent Candidate":6,"Language Issue":5,"Irrelevant call":5,"Out of Service":4,"Infra Enquiry":1,"Don't Call again":1,"Not Expected Programme":1,"Repeated":1},
+  state_counts: {"Bihar":165,"Maharashtra":151,"Uttar Pradesh":115,"Madhya Pradesh":78,"Jharkhand":52,"Gujarat":32,"Rajasthan":30,"West Bengal":18,"Assam":18,"Haryana":17,"Odisha":13,"Tamil Nadu":11,"Delhi":11,"Chhattisgarh":7,"Andhra Pradesh":7},
+  city_counts: {"Patna":31,"Bhopal":29,"Pune":28,"Indore":23,"Delhi":21,"Mumbai":19,"Nagpur":17,"Agra":16,"Lucknow":14,"Kanpur":13,"Bihar":13,"Aurangabad":12,"Jaipur":11,"Nashik":11,"Muzaffarpur":11},
+  city_status: {"Patna":{"total":31,"state":"Bihar","interested":3,"followup":6,"negative":21},"Bhopal":{"total":29,"state":"Madhya Pradesh","interested":4,"followup":11,"negative":14},"Pune":{"total":28,"state":"Maharashtra","interested":2,"followup":6,"negative":17},"Indore":{"total":23,"state":"Madhya Pradesh","interested":6,"followup":2,"negative":14},"Delhi":{"total":21,"state":"Delhi","interested":2,"followup":2,"negative":16},"Mumbai":{"total":19,"state":"Maharashtra","interested":5,"followup":4,"negative":9},"Nagpur":{"total":17,"state":"Maharashtra","interested":3,"followup":3,"negative":10},"Agra":{"total":16,"state":"Uttar Pradesh","interested":4,"followup":2,"negative":8},"Lucknow":{"total":14,"state":"Uttar Pradesh","interested":3,"followup":0,"negative":11},"Kanpur":{"total":13,"state":"Uttar Pradesh","interested":1,"followup":1,"negative":9},"Bihar":{"total":13,"state":"Bihar","interested":1,"followup":1,"negative":10},"Aurangabad":{"total":12,"state":"Maharashtra","interested":1,"followup":2,"negative":9},"Jaipur":{"total":11,"state":"Rajasthan","interested":1,"followup":4,"negative":6},"Nashik":{"total":11,"state":"Maharashtra","interested":0,"followup":1,"negative":10},"Muzaffarpur":{"total":11,"state":"Bihar","interested":0,"followup":1,"negative":10}},
+  state_positive: {"Bihar":14,"Maharashtra":20,"Uttar Pradesh":14,"Madhya Pradesh":20,"Jharkhand":5,"Gujarat":5,"Rajasthan":3,"West Bengal":4,"Assam":2,"Haryana":3},
+  state_followup: {"Bihar":25,"Maharashtra":22,"Uttar Pradesh":19,"Madhya Pradesh":17,"Jharkhand":7,"Gujarat":7,"Rajasthan":10,"West Bengal":7,"Assam":2,"Haryana":4},
+  state_negative: {"Bihar":111,"Maharashtra":96,"Uttar Pradesh":76,"Madhya Pradesh":36,"Jharkhand":37,"Gujarat":18,"Rajasthan":15,"West Bengal":6,"Assam":12,"Haryana":9}
+};
+
+const STATUS_COLOR = s => {
+  if(['Interested','Interested with Score Card','Interested without Score Card','Form Filled - Application Fee Paid','Filled Form-VIT','Filled Form-VIT Bhopal'].includes(s)) return '#2ecc87';
+  if(['Complete the Form Soon','Decide after Visit','About Syllabus','More Queries','Call Back','New','Related to VITEEE','Waiting for Board / University Results'].includes(s)) return '#f5a623';
+  if(['Not Interested','Not Answering','Disconnected','Busy','Not Reachable','Switch Off','Incoming Call Not Available','Out of Service'].includes(s)) return '#e05c5c';
+  return '#8b93a8';
+};
+
+const STATUS_CAT = s => {
+  if(['Interested','Interested with Score Card','Interested without Score Card','Form Filled - Application Fee Paid','Filled Form-VIT','Filled Form-VIT Bhopal'].includes(s)) return 'Positive';
+  if(['Complete the Form Soon','Decide after Visit','About Syllabus','More Queries','Call Back','New','Related to VITEEE','Waiting for Board / University Results'].includes(s)) return 'Follow-up';
+  if(['Not Interested','Not Answering','Disconnected','Busy','Not Reachable','Switch Off','Incoming Call Not Available','Out of Service'].includes(s)) return 'Negative';
+  return 'Other';
+};
+
+// ═══════════════════════════════════════
+// NAV
+// ═══════════════════════════════════════
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.getElementById('tab-'+id).classList.add('active');
+}
+
+// ═══════════════════════════════════════
+// OVERVIEW CHARTS
+// ═══════════════════════════════════════
+// Funnel
+const funnelData = [
+  {label:'Total Leads', val:1547, pct:100, color:'#4f8ef7'},
+  {label:'Reached', val:1547, pct:100, color:'#7b5ea7'},
+  {label:'Positive Interest', val:181, pct:11.7, color:'#2ecc87'},
+  {label:'Follow-up', val:216, pct:14.0, color:'#f5a623'},
+  {label:'Form Filled', val:46, pct:3.0, color:'#00b4d8'},
+];
+const funnelEl = document.getElementById('funnel-chart');
+funnelData.forEach(f => {
+  funnelEl.innerHTML += `<div class="funnel-row">
+    <div class="funnel-label">${f.label}</div>
+    <div class="funnel-bar-outer">
+      <div class="funnel-bar-inner" style="width:${f.pct}%;background:linear-gradient(90deg,${f.color}99,${f.color});">
+        ${f.val.toLocaleString()}
+      </div>
+    </div>
+    <div class="funnel-pct">${f.pct}%</div>
+  </div>`;
+});
+
+// Donut
+new Chart(document.getElementById('donutChart'), {
+  type:'doughnut',
+  data:{
+    labels:['Positive','Follow-up','Negative','Other'],
+    datasets:[{data:[181,216,1053,97],backgroundColor:['#2ecc87','#f5a623','#e05c5c','#8b93a8'],borderWidth:0,hoverOffset:6}]
+  },
+  options:{cutout:'72%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label}: ${c.raw} (${(c.raw/1547*100).toFixed(1)}%)`}}}
+  }
+});
+
+// State Bar
+new Chart(document.getElementById('stateBarChart'), {
+  type:'bar',
+  data:{
+    labels:Object.keys(DATA.state_counts),
+    datasets:[{label:'Leads',data:Object.values(DATA.state_counts),backgroundColor:'#4f8ef799',borderColor:'#4f8ef7',borderWidth:1,borderRadius:4}]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:'#8b93a8',font:{size:9},maxRotation:40},grid:{color:'#2a314820'}},y:{ticks:{color:'#8b93a8',font:{size:9}},grid:{color:'#2a314840'}}}
+  }
+});
+
+// City Bar
+new Chart(document.getElementById('cityBarChart'), {
+  type:'bar',
+  data:{
+    labels:Object.keys(DATA.city_counts),
+    datasets:[{label:'Leads',data:Object.values(DATA.city_counts),backgroundColor:'#7b5ea799',borderColor:'#7b5ea7',borderWidth:1,borderRadius:4}]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:'#8b93a8',font:{size:9},maxRotation:40},grid:{color:'#2a314820'}},y:{ticks:{color:'#8b93a8',font:{size:9}},grid:{color:'#2a314840'}}}
+  }
+});
+
+// ═══════════════════════════════════════
+// STATUS PAGE
+// ═══════════════════════════════════════
+const statusEntries = Object.entries(DATA.status).sort((a,b)=>b[1]-a[1]);
+const maxStatus = statusEntries[0][1];
+
+// Horizontal bar
+new Chart(document.getElementById('statusHBar'), {
+  type:'bar',
+  data:{
+    labels:statusEntries.map(e=>e[0]),
+    datasets:[{
+      label:'Count',
+      data:statusEntries.map(e=>e[1]),
+      backgroundColor:statusEntries.map(e=>STATUS_COLOR(e[0])+'99'),
+      borderColor:statusEntries.map(e=>STATUS_COLOR(e[0])),
+      borderWidth:1,borderRadius:3
+    }]
+  },
+  options:{
+    indexAxis:'y',responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw} leads (${(c.raw/1547*100).toFixed(1)}%)`}}},
+    scales:{
+      x:{ticks:{color:'#8b93a8',font:{size:9}},grid:{color:'#2a314840'}},
+      y:{ticks:{color:'#e8eaf0',font:{size:9}},grid:{display:false}}
+    }
+  }
+});
+
+// Status detail list
+const sdl = document.getElementById('status-detail-list');
+sdl.innerHTML = statusEntries.map(([s,c])=>{
+  const pct = (c/1547*100).toFixed(1);
+  const cat = STATUS_CAT(s);
+  const catPill = cat==='Positive'?'pill-green':cat==='Follow-up'?'pill-yellow':cat==='Negative'?'pill-red':'pill-gray';
+  return `<div class="status-item">
+    <div class="status-dot" style="background:${STATUS_COLOR(s)}"></div>
+    <div class="status-name" title="${s}">${s}</div>
+    <span class="pill ${catPill}" style="font-size:9px;padding:1px 6px;">${cat}</span>
+    <div class="status-bar-wrap"><div class="status-bar" style="width:${(c/maxStatus*100).toFixed(0)}%;background:${STATUS_COLOR(s)};"></div></div>
+    <div class="status-count">${c}</div>
+    <div class="status-pct">${pct}%</div>
+  </div>`;
+}).join('');
+
+// Stacked status (big statuses)
+const bigStatuses = statusEntries.slice(0,8);
+const ss = document.getElementById('stacked-status');
+ss.innerHTML = bigStatuses.map(([s,c])=>{
+  const cat = STATUS_CAT(s);
+  const col = STATUS_COLOR(s);
+  const pct = (c/1547*100).toFixed(1);
+  return `<div class="stacked-row">
+    <div class="stacked-label"><span>${s}</span><span style="font-family:var(--mono);font-size:11px;color:${col};">${c} &nbsp;(${pct}%)</span></div>
+    <div class="stacked-bar">
+      <div class="stacked-seg" style="flex:${c};background:${col}99;"></div>
+      <div class="stacked-seg" style="flex:${1547-c};background:rgba(255,255,255,.04);"></div>
+    </div>
+  </div>`;
+}).join('');
+
+// ═══════════════════════════════════════
+// STATE PAGE
+// ═══════════════════════════════════════
+const stateEntries = Object.entries(DATA.state_counts);
+
+// Pie
+new Chart(document.getElementById('statePieChart'), {
+  type:'doughnut',
+  data:{
+    labels:stateEntries.map(e=>e[0]),
+    datasets:[{data:stateEntries.map(e=>e[1]),
+      backgroundColor:['#4f8ef7','#2ecc87','#f5a623','#e05c5c','#7b5ea7','#00b4d8','#ff6b6b','#ffd93d','#c49bff','#51cf66','#339af0','#f06595','#74c0fc','#ffec99','#b2f2bb'],
+      borderWidth:0,hoverOffset:8
+    }]
+  },
+  options:{cutout:'55%',responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'right',labels:{color:'#8b93a8',font:{size:9},padding:8,boxWidth:10}},
+    tooltip:{callbacks:{label:c=>`${c.label}: ${c.raw} (${(c.raw/762*100).toFixed(1)}%)`}}}
+  }
+});
+
+// State rank
+const srl = document.getElementById('state-rank-list');
+srl.innerHTML = stateEntries.map(([s,c],i)=>{
+  const barW = (c/165*100).toFixed(0);
+  const pos = DATA.state_positive[s]||0;
+  return `<div class="rank-row">
+    <div class="rank-num">${String(i+1).padStart(2,'0')}</div>
+    <div class="rank-name">${s}<br><span style="font-size:10px;color:#2ecc87;">✓ ${pos} positive</span></div>
+    <div class="rank-bar-wrap"><div class="mini-bar-bg"><div class="mini-bar-fill" style="width:${barW}%;background:#4f8ef7;"></div></div></div>
+    <div class="rank-val">${c}</div>
+  </div>`;
+}).join('');
+
+// State stacked chart
+const topStateNames = stateEntries.slice(0,10).map(e=>e[0]);
+new Chart(document.getElementById('stateStackedChart'), {
+  type:'bar',
+  data:{
+    labels:topStateNames,
+    datasets:[
+      {label:'Positive',data:topStateNames.map(s=>DATA.state_positive[s]||0),backgroundColor:'#2ecc87bb',borderRadius:{topLeft:0,topRight:0},stack:'s'},
+      {label:'Follow-up',data:topStateNames.map(s=>DATA.state_followup[s]||0),backgroundColor:'#f5a623bb',stack:'s'},
+      {label:'Negative',data:topStateNames.map(s=>DATA.state_negative[s]||0),backgroundColor:'#e05c5cbb',borderRadius:{topLeft:4,topRight:4},stack:'s'},
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#8b93a8',font:{size:10},boxWidth:10}}},
+    scales:{
+      x:{ticks:{color:'#8b93a8',font:{size:10}},grid:{color:'#2a314820'},stacked:true},
+      y:{ticks:{color:'#8b93a8',font:{size:10}},grid:{color:'#2a314840'},stacked:true}
+    }
+  }
+});
+
+// State table
+const st = document.getElementById('state-table');
+st.innerHTML = `<thead><tr>
+  <th>#</th><th>State</th><th>Total</th><th>% Share</th><th>Positive</th><th>Follow-up</th><th>Negative</th><th>Conv. Rate</th>
+</tr></thead><tbody>` +
+stateEntries.map(([s,c],i)=>{
+  const pos = DATA.state_positive[s]||0;
+  const fol = DATA.state_followup[s]||0;
+  const neg = DATA.state_negative[s]||0;
+  const conv = c>0?((pos/c)*100).toFixed(1):'0.0';
+  return `<tr>
+    <td style="color:var(--muted);">${i+1}</td>
+    <td style="font-weight:500;">${s}</td>
+    <td style="font-family:var(--mono);color:#4f8ef7;">${c}</td>
+    <td>${(c/762*100).toFixed(1)}%</td>
+    <td><span class="pill pill-green">${pos}</span></td>
+    <td><span class="pill pill-yellow">${fol}</span></td>
+    <td><span class="pill pill-red">${neg}</span></td>
+    <td style="font-family:var(--mono);color:#2ecc87;">${conv}%</td>
+  </tr>`;
+}).join('') + '</tbody>';
+
+// ═══════════════════════════════════════
+// CITY PAGE
+// ═══════════════════════════════════════
+let cityChart = null;
+let currentFilter = 'all';
+
+function buildCityPage(filter) {
+  currentFilter = filter;
+  const entries = Object.entries(DATA.city_status)
+    .filter(([c,d])=>filter==='all'||d.state===filter)
+    .sort((a,b)=>b[1].total-a[1].total);
+
+  // Chart
+  if(cityChart) cityChart.destroy();
+  cityChart = new Chart(document.getElementById('cityHBar'), {
+    type:'bar',
+    data:{
+      labels:entries.map(e=>e[0]),
+      datasets:[
+        {label:'Positive',data:entries.map(e=>e[1].interested),backgroundColor:'#2ecc87bb',borderRadius:{topLeft:0,topRight:0},stack:'c'},
+        {label:'Follow-up',data:entries.map(e=>e[1].followup),backgroundColor:'#f5a623bb',stack:'c'},
+        {label:'Negative',data:entries.map(e=>e[1].negative),backgroundColor:'#e05c5cbb',borderRadius:{topLeft:4,topRight:4},stack:'c'},
+      ]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#8b93a8',font:{size:10},boxWidth:10}}},
+      scales:{
+        x:{ticks:{color:'#8b93a8',font:{size:9}},grid:{color:'#2a314840'},stacked:true},
+        y:{ticks:{color:'#e8eaf0',font:{size:9}},grid:{display:false},stacked:true}
+      }
+    }
+  });
+
+  // Rank list
+  const crl = document.getElementById('city-rank-list');
+  crl.innerHTML = entries.map(([city,d],i)=>{
+    const conv = d.total>0?((d.interested/d.total)*100).toFixed(1):'0.0';
+    return `<div class="rank-row">
+      <div class="rank-num">${String(i+1).padStart(2,'0')}</div>
+      <div class="rank-name">${city}<br><span style="font-size:10px;color:var(--muted);">${d.state}</span></div>
+      <div class="rank-bar-wrap"><div class="mini-bar-bg"><div class="mini-bar-fill" style="width:${(d.total/31*100).toFixed(0)}%;background:#7b5ea7;"></div></div></div>
+      <div class="rank-val">${d.total}</div>
+    </div>`;
+  }).join('');
+
+  // Table
+  const ct = document.getElementById('city-table');
+  ct.innerHTML = `<thead><tr>
+    <th>#</th><th>City</th><th>State</th><th>Total</th><th>% Share</th><th>Positive</th><th>Follow-up</th><th>Negative</th><th>Conv. Rate</th>
+  </tr></thead><tbody>` +
+  entries.map(([city,d],i)=>{
+    const conv = d.total>0?((d.interested/d.total)*100).toFixed(1):'0.0';
+    const convColor = parseFloat(conv)>=20?'#2ecc87':parseFloat(conv)>=10?'#f5a623':'#e05c5c';
+    return `<tr>
+      <td style="color:var(--muted);">${i+1}</td>
+      <td style="font-weight:500;">${city}</td>
+      <td style="color:var(--muted);">${d.state}</td>
+      <td style="font-family:var(--mono);color:#7b5ea7;">${d.total}</td>
+      <td>${(d.total/1547*100).toFixed(1)}%</td>
+      <td><span class="pill pill-green">${d.interested}</span></td>
+      <td><span class="pill pill-yellow">${d.followup}</span></td>
+      <td><span class="pill pill-red">${d.negative}</span></td>
+      <td style="font-family:var(--mono);color:${convColor};">${conv}%</td>
+    </tr>`;
+  }).join('') + '</tbody>';
+}
+
+function filterCity(filter, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  buildCityPage(filter);
+}
+
+buildCityPage('all');
+
+// Chart.js global defaults
+Chart.defaults.color = '#8b93a8';
+Chart.defaults.borderColor = '#2a3148';
+Chart.defaults.font.family = 'IBM Plex Sans';
+</script>
+</body>
+</html>
